@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>居家风水智能布局勘测助手</title>
+  <meta name="description" content="AI 多模态识别 × 流年九宫飞星知识库推理 · 居家风水智能布局勘测助手" />
+
+  <!-- Tailwind CSS（Play CDN，联网即用；无网络时下方 <style> 保底核心样式） -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    /* Tailwind 主题：轻奢简约国风 · 低饱和米色 / 浅棕 / 暗青 */
+    if (window.tailwind) {
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              cream:  { DEFAULT: '#f5f1e8', deep: '#ece5d6' }, // 米色
+              clay:   { DEFAULT: '#a68a64', deep: '#8a6f4d' }, // 浅棕/赭
+              teal:   { DEFAULT: '#2f4f4f', soft: '#3f6360' }, // 暗青
+              ink:    { DEFAULT: '#3d3833', soft: '#6b6459' }, // 墨
+              gold:   '#c9a15a'
+            },
+            fontFamily: {
+              serifcn: ['"Noto Serif SC"', 'STZhongsong', 'SimSun', 'serif']
+            },
+            boxShadow: {
+              soft: '0 6px 24px -8px rgba(61,56,51,0.18)'
+            }
+          }
+        }
+      };
+    }
+  </script>
+  <!-- 国风字体（可选，联网加载） -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ===== 保底 & 增强样式（无网络时也保证基本可读） ===== */
+    :root{
+      --cream:#f5f1e8; --cream-deep:#ece5d6; --clay:#a68a64; --clay-deep:#8a6f4d;
+      --teal:#2f4f4f; --teal-soft:#3f6360; --ink:#3d3833; --ink-soft:#6b6459; --gold:#c9a15a;
+    }
+    body{ background:var(--cream); color:var(--ink); font-family:"Noto Serif SC",STZhongsong,SimSun,serif; }
+
+    /* 背景纹理：淡淡的国风网格 */
+    .fs-bg{
+      background-image:
+        radial-gradient(circle at 20% 10%, rgba(166,138,100,.06), transparent 40%),
+        radial-gradient(circle at 80% 90%, rgba(47,79,79,.06), transparent 40%);
+      background-attachment: fixed;
+    }
+
+    /* 左侧菜单激活态 */
+    .menu-item{ transition:all .25s ease; border-left:3px solid transparent; }
+    .menu-item:hover{ background:var(--cream-deep); }
+    .menu-item.active{ background:var(--cream-deep); border-left-color:var(--clay); color:var(--teal); font-weight:600; }
+
+    /* 模块视图切换 */
+    .module-view{ display:none; }
+    .module-view.active{ display:block; animation:fadeInUp .5s ease both; }
+
+    @keyframes fadeInUp{ from{opacity:0; transform:translateY(12px);} to{opacity:1; transform:translateY(0);} }
+    @keyframes fadeIn{ from{opacity:0;} to{opacity:1;} }
+    .fade-in{ animation:fadeIn .6s ease both; }
+
+    /* 九宫格排盘 */
+    .lo-cell{ transition:transform .2s ease, box-shadow .2s ease; }
+    .lo-cell:hover{ transform:translateY(-2px); box-shadow:0 6px 18px -6px rgba(61,56,51,.35); }
+
+    /* 上传拖拽区 */
+    .drop-zone{ transition:all .25s ease; }
+    .drop-zone.dragover{ background:var(--cream-deep); border-color:var(--clay)!important; transform:scale(1.01); }
+
+    /* 罗盘 */
+    .compass-ring{ transition:transform .4s cubic-bezier(.2,.8,.2,1); }
+
+    /* 加载动画：太极旋转 */
+    .taiji-spin{ animation:spin 1.1s linear infinite; }
+    @keyframes spin{ to{ transform:rotate(360deg);} }
+
+    /* 滚动条 */
+    ::-webkit-scrollbar{ width:8px; height:8px; }
+    ::-webkit-scrollbar-thumb{ background:#cbbfa6; border-radius:8px; }
+    ::-webkit-scrollbar-track{ background:transparent; }
+
+    /* 标记点 */
+    .marker{ position:absolute; transform:translate(-50%,-50%); cursor:grab; z-index:5; }
+    .marker:active{ cursor:grabbing; }
+
+    /* 报告分节 */
+    .report-block{ animation:fadeInUp .5s ease both; }
+  </style>
+</head>
+
+<body class="fs-bg min-h-screen">
+
+  <!-- ============================ 顶部导航栏 ============================ -->
+  <header class="sticky top-0 z-40 bg-cream/90 backdrop-blur border-b border-clay/25">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <!-- 左侧菜单开关（移动端） -->
+        <button id="btnMenu" class="lg:hidden text-teal text-2xl leading-none" aria-label="菜单">☰</button>
+        <div class="w-10 h-10 rounded-full bg-teal text-cream flex items-center justify-center text-xl shadow-soft">☯</div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold text-teal leading-tight">居家风水智能布局勘测助手</h1>
+          <p class="hidden sm:block text-[11px] text-ink-soft tracking-wide">AI 多模态识别 × 流年九宫飞星知识库推理</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3 sm:gap-4">
+        <!-- 顶部年份快捷指示 -->
+        <div class="hidden sm:flex items-center gap-2 text-sm bg-white/70 border border-clay/30 rounded-full px-3 py-1.5">
+          <span class="text-ink-soft">流年</span>
+          <span id="navYear" class="font-semibold text-clay-deep">2026 丙午年</span>
+        </div>
+        <button id="btnAISettings" class="text-sm text-ink-soft hover:text-teal transition">模型设置</button>
+        <a href="#about" class="text-sm text-ink-soft hover:text-teal transition">关于</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ============================ 主体三栏 ============================ -->
+  <div class="max-w-[1600px] mx-auto px-3 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-[220px_1fr_360px] gap-5">
+
+    <!-- ---------- 左侧功能菜单 ---------- -->
+    <aside id="sideMenu"
+      class="lg:sticky lg:top-20 self-start bg-white/70 border border-clay/25 rounded-2xl shadow-soft overflow-hidden
+             hidden lg:block">
+      <nav class="py-2 text-[15px]">
+        <a data-module="upload"  class="menu-item active flex items-center gap-3 px-4 py-3 cursor-pointer">📷 <span>图片上传识别</span></a>
+        <a data-module="stars"   class="menu-item flex items-center gap-3 px-4 py-3 cursor-pointer">✨ <span>流年飞星排盘</span></a>
+        <a data-module="compass" class="menu-item flex items-center gap-3 px-4 py-3 cursor-pointer">🧭 <span>方位罗盘录入</span></a>
+        <a data-module="rotate"  class="menu-item flex items-center gap-3 px-4 py-3 cursor-pointer">🔄 <span>布局年度轮换</span></a>
+        <a data-module="about"   class="menu-item flex items-center gap-3 px-4 py-3 cursor-pointer">ℹ️ <span>关于项目</span></a>
+      </nav>
+      <div class="px-4 py-3 border-t border-clay/20">
+        <button id="btnGenerate"
+          class="w-full bg-teal hover:bg-teal-soft text-cream font-semibold rounded-xl py-3 shadow-soft transition
+                 flex items-center justify-center gap-2">
+          <span>🔮 生成智能分析报告</span>
+        </button>
+        <p class="text-[11px] text-ink-soft mt-2 leading-relaxed">录入方位与物件后点击生成，结果显示在右侧面板。</p>
+      </div>
+    </aside>
+
+    <!-- ---------- 中间主操作区 ---------- -->
+    <main class="min-w-0 space-y-5">
+
+      <!-- ===== 模块1：图片上传识别 ===== -->
+      <section data-view="upload" class="module-view active space-y-4">
+        <div class="bg-white/70 border border-clay/25 rounded-2xl shadow-soft p-5">
+          <div class="flex flex-col gap-1 mb-3">
+            <h2 class="text-lg font-bold text-teal">① 图片上传识别</h2>
+            <span class="text-xs text-ink-soft">全屋各空间实拍照片（包括但不限于客厅、卧室、厨房、卫浴、玄关、书房、阳台等）</span>
+          </div>
+
+          <!-- 拖拽上传区 -->
+          <div id="dropZone"
+            class="drop-zone border-2 border-dashed border-clay/40 rounded-xl p-8 text-center cursor-pointer bg-cream/40">
+            <div class="text-4xl mb-2">🖼️</div>
+            <p class="text-ink font-medium">拖拽照片到此处，或 <span class="text-clay-deep underline">点击上传</span></p>
+            <p class="text-xs text-ink-soft mt-1">支持 JPG / PNG，可上传多张；上传后请为每张照片选择所属空间</p>
+            <input id="fileInput" type="file" accept="image/*" multiple class="hidden" />
+          </div>
+
+          <!-- 已上传图片 + 标记画布 -->
+          <div id="imageList" class="mt-4 grid grid-cols-1 gap-4"></div>
+        </div>
+
+        <!-- AI 识别 & 手动标记控制 -->
+        <div class="bg-white/70 border border-clay/25 rounded-2xl shadow-soft p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-bold text-teal">物件识别与手动标记</h3>
+            <button id="btnAIRecognize"
+              class="text-sm bg-clay hover:bg-clay-deep text-white rounded-lg px-3 py-1.5 transition">
+              🤖 AI 智能识别
+            </button>
+          </div>
+          <p class="text-xs text-ink-soft mb-3">先按分类选择家庭物件，再在照片上点击标记；标记可拖动、删除，并须指定方位。配置多模态 API 后，AI 可识别家具、家电、厨卫设施、门窗结构、装饰绿植与风水供奉物件。</p>
+          <div id="itemCategoryTabs" class="flex gap-2 overflow-x-auto pb-2 mb-2" aria-label="物件分类"></div>
+          <div id="itemPalette" class="flex flex-wrap gap-2"></div>
+
+          <!-- 已标记物件清单 -->
+          <div class="mt-4">
+            <h4 class="text-sm font-semibold text-ink mb-2">已标记物件（<span id="markCount">0</span>）</h4>
+            <div id="markList" class="space-y-2 text-sm"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== 模块2：流年飞星排盘 ===== -->
+      <section data-view="stars" class="module-view space-y-4">
+        <div class="bg-white/70 border border-clay/25 rounded-2xl shadow-soft p-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <h2 class="text-lg font-bold text-teal">② 流年九宫飞星</h2>
+            <div class="flex items-center gap-2">
+              <label class="text-sm text-ink-soft">选择年份</label>
+              <select id="yearSelect"
+                class="bg-white border border-clay/30 rounded-lg px-3 py-1.5 text-sm text-ink focus:outline-none focus:border-clay"></select>
+            </div>
+          </div>
+          <p id="yearNote" class="text-sm text-clay-deep bg-cream/60 rounded-lg px-3 py-2 mb-4"></p>
+
+          <!-- 九宫飞星盘 3x3 -->
+          <div id="loShu" class="grid grid-cols-3 gap-2 sm:gap-3 max-w-lg mx-auto"></div>
+
+          <!-- 图例 -->
+          <div class="flex flex-wrap justify-center gap-3 mt-4 text-xs">
+            <span class="flex items-center gap-1"><i class="inline-block w-3 h-3 rounded-full" style="background:#c9a15a"></i>大吉/吉方</span>
+            <span class="flex items-center gap-1"><i class="inline-block w-3 h-3 rounded-full" style="background:#8a8069"></i>中性</span>
+            <span class="flex items-center gap-1"><i class="inline-block w-3 h-3 rounded-full" style="background:#b0603a"></i>凶/煞方</span>
+          </div>
+        </div>
+
+        <!-- 吉位煞位知识速览 -->
+        <div class="bg-white/70 border border-clay/25 rounded-2xl shadow-soft p-5">
+          <h3 class="font-bold text-teal mb-3">当年吉位 / 煞位速览</h3>
+          <div id="starSummary" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm"></div>
+        </div>
+      </section>
+
+      <!-- ===== 模块3：方位罗盘录入 ===== -->
+      <section data-view="compass" class="module-view space-y-4">
+        <div class="bg-white/70 border border-clay/25 rounded-2xl shadow-soft p-5">
+          <h2 class="text-lg font-bold text-teal mb-1">③ 方位罗盘录入</h2>
+          <p class="text-xs text-ink-soft mb-4">用手机指南针测出全屋中心点朝向后，在此选择「大门朝向」，并标注各物件当前所处方位。</p>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+            <!-- 简易罗盘 -->
+            <div class="flex flex-col items-center">
+              <div class="relative w-56 h-56 sm:w-64 sm:h-64">
+                <div id="compassRing" class="compass-ring absolute inset-0 rounded-full border-4 border-clay/40 bg-cream/60"></div>
+                <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+                  <div class="text-center">
+                    <div class="text-4xl">🧭</div>
+                    <div id="compassLabel" class="mt-1 text-teal font-bold text-lg">正北 · N</div>
+                  </div>
+                </div>
+              </div>
+              <input id="compassSlider" type="range" min="0" max="359" value="0" class="w-56 sm:w-64 mt-5 accent-clay" />
+              <p class="text-xs text-ink-soft mt-1">拖动模拟指南针角度（0°=大门朝正北）</p>
+            </div>
+
+            <!-- 物件方位标注 -->
+            <div>
+              <h3 class="font-semibold text-ink mb-2 text-sm">各物件当前所处方位</h3>
+              <div id="dirAssign" class="space-y-3"></div>
+              <p class="text-[11px] text-ink-soft mt-3 leading-relaxed">
+                提示：方位以「站在全屋中心，面向该物件」判断。若已在图片模块标记物件，此处会自动列出对应条目。
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== 模块4：布局年度轮换预览 ===== -->
+      <section data-view="rotate" class="module-view space-y-4">
+        <div class="bg-white/70 border border-clay/25 rounded-2xl shadow-soft p-5">
+          <h2 class="text-lg font-bold text-teal mb-1">④ 布局年度轮换预览</h2>
+          <p class="text-xs text-ink-soft mb-4">对比当前年份与下一年吉方变化，预览摆件「明年该挪到哪」。</p>
+
+          <div class="flex items-center gap-3 mb-4">
+            <span class="text-sm text-ink-soft">对比：</span>
+            <span id="rotFrom" class="font-semibold text-clay-deep">2026</span>
+            <span>→</span>
+            <span id="rotTo" class="font-semibold text-teal">2027</span>
+          </div>
+          <div id="rotateResult" class="space-y-3 text-sm"></div>
+        </div>
+      </section>
+
+      <!-- ===== 模块5：关于（左菜单入口，与底部 About 呼应） ===== -->
+      <section data-view="about" class="module-view space-y-4">
+        <div id="about" class="bg-white/70 border border-clay/25 rounded-2xl shadow-soft p-6">
+          <h2 class="text-xl font-bold text-teal mb-3">关于本项目</h2>
+          <p id="aboutText" class="text-sm leading-7 text-ink"></p>
+          <div class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+            <div class="bg-cream/60 rounded-xl p-3"><div class="font-semibold text-clay-deep mb-1">🎯 差异化赛道</div>居家风水布局场景，全屋家具电器 + 摆件民俗文化 + AI 结合</div>
+            <div class="bg-cream/60 rounded-xl p-3"><div class="font-semibold text-clay-deep mb-1">🧩 技术栈</div>HTML + Tailwind + 原生 JS，前端独立运行</div>
+            <div class="bg-cream/60 rounded-xl p-3"><div class="font-semibold text-clay-deep mb-1">🔌 可扩展</div>预留视觉识别 LLM 与文本生成 API 接口点位</div>
+          </div>
+          <p id="disclaimer" class="mt-4 text-xs text-ink-soft bg-cream/60 rounded-lg p-3 leading-relaxed"></p>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- ---------- 右侧分析结果面板 ---------- -->
+    <aside class="lg:sticky lg:top-20 self-start">
+      <div class="bg-white/80 border border-clay/25 rounded-2xl shadow-soft overflow-hidden">
+        <div class="bg-teal text-cream px-4 py-3 flex items-center justify-between">
+          <h2 class="font-bold flex items-center gap-2">📜 智能分析报告</h2>
+          <div class="flex items-center gap-2">
+            <button id="btnCopy" title="复制文本清单"
+              class="text-xs bg-cream/20 hover:bg-cream/30 rounded px-2 py-1 transition">复制</button>
+            <button id="btnDownload" title="下载 Markdown"
+              class="text-xs bg-cream/20 hover:bg-cream/30 rounded px-2 py-1 transition">下载 MD</button>
+          </div>
+        </div>
+
+        <!-- 生成按钮（始终可见，适配手机端） -->
+        <div class="px-4 py-3 border-b border-clay/15 bg-cream/40">
+          <button id="btnGeneratePanel"
+            class="w-full bg-teal hover:bg-teal-soft text-cream font-semibold rounded-xl py-2.5 shadow-soft transition
+                   flex items-center justify-center gap-2">
+            <span>🔮 生成智能分析报告</span>
+          </button>
+        </div>
+
+        <!-- 加载动画 -->
+        <div id="reportLoading" class="hidden py-16 flex-col items-center justify-center text-center">
+          <div class="taiji-spin text-5xl">☯</div>
+          <p class="mt-3 text-sm text-ink-soft">正在结合流年飞星推演布局吉凶…</p>
+        </div>
+
+        <!-- 报告内容 -->
+        <div id="reportContent" class="p-4 max-h-[calc(100vh-160px)] overflow-y-auto text-sm leading-relaxed">
+          <div class="text-center text-ink-soft py-14">
+            <div class="text-4xl mb-3">🀄</div>
+            <p>录入物件与方位后，<br/>点击上方「生成智能分析报告」查看结果。</p>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ============================ 页脚 ============================ -->
+  <footer class="mt-8 border-t border-clay/25 bg-cream-deep/40">
+    <div class="max-w-[1600px] mx-auto px-6 py-5 text-center">
+      <p class="text-xs text-ink-soft">© 2026 居家风水智能布局勘测助手</p>
+    </div>
+  </footer>
+
+  <!-- ============================ AI 模型设置弹窗 ============================ -->
+  <div id="aiModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-ink/40 backdrop-blur-sm p-4">
+    <div class="bg-cream w-full max-w-md rounded-2xl shadow-soft border border-clay/30 overflow-hidden max-h-[90vh] flex flex-col">
+      <div class="bg-teal text-cream px-5 py-3 flex items-center justify-between shrink-0">
+        <h3 class="font-bold">🤖 AI 模型设置</h3>
+        <button id="aiModalClose" class="text-cream/80 hover:text-cream text-2xl leading-none" aria-label="关闭">×</button>
+      </div>
+      <div class="p-5 space-y-4 text-sm overflow-y-auto">
+        <p class="text-xs text-ink-soft leading-relaxed">
+          填写<b>兼容 OpenAI 接口的多模态（Vision）服务</b>，即可对上传照片进行真实识别。
+          配置仅保存在本机浏览器 localStorage，不会上传服务器。
+        </p>
+        <div>
+          <label class="block text-ink-soft mb-1">API Base URL</label>
+          <input id="aiBaseUrl" type="text" placeholder="https://api.openai.com/v1"
+            class="w-full bg-white border border-clay/30 rounded-lg px-3 py-2 focus:outline-none focus:border-clay" />
+        </div>
+        <div>
+          <label class="block text-ink-soft mb-1">API Key</label>
+          <input id="aiApiKey" type="password" placeholder="sk-..." autocomplete="off"
+            class="w-full bg-white border border-clay/30 rounded-lg px-3 py-2 focus:outline-none focus:border-clay" />
+        </div>
+        <div>
+          <label class="block text-ink-soft mb-1">模型名称（需支持图像输入）</label>
+          <input id="aiModel" type="text" placeholder="gpt-4o-mini"
+            class="w-full bg-white border border-clay/30 rounded-lg px-3 py-2 focus:outline-none focus:border-clay" />
+        </div>
+        <div>
+          <label class="block text-ink-soft mb-1">网关地址（可选，解决跨域 CORS）</label>
+          <input id="aiProxy" type="text" placeholder="https://你的域名/proxy.php"
+            class="w-full bg-white border border-clay/30 rounded-lg px-3 py-2 focus:outline-none focus:border-clay" />
+          <p class="text-[11px] text-ink-soft mt-1">部署到服务器后，请求经此网关转发即可绕过浏览器跨域；本地或无跨域时可留空直连。若网关已配置服务器端密钥，上方 Base URL / API Key 可留空，仅填模型名。</p>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button id="aiTest" class="text-xs px-3 py-1.5 rounded-lg border border-teal/40 text-teal hover:bg-teal/10 transition">测试连接</button>
+          <button id="aiClear" class="text-xs px-3 py-1.5 rounded-lg border border-clay/30 hover:bg-cream-deep transition">清除</button>
+          <button id="aiSave" class="text-xs px-3 py-1.5 rounded-lg bg-teal text-cream hover:bg-teal-soft transition">保存</button>
+        </div>
+        <p id="aiStatus" class="text-xs text-ink-soft leading-snug"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 提示 -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-ink text-cream text-sm px-4 py-2 rounded-full shadow-soft opacity-0 pointer-events-none transition-opacity z-50"></div>
+
+  <!-- 脚本：先加载知识库，再加载逻辑 -->
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
